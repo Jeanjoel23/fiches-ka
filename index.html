@@ -48,7 +48,7 @@ button.ghost,.btn.ghost{background:transparent;color:var(--blue)}
 button:disabled{opacity:.6;cursor:wait}
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin:8px 0}
 #err,#st{min-height:1.4em;font-weight:500}
-#err{color:var(--red)}#st{color:var(--muted)}
+#err{color:var(--red);position:sticky;bottom:calc(12px + env(safe-area-inset-bottom,0px));background:var(--surface);border:2px solid var(--red);border-radius:10px;padding:12px 14px;margin:12px 0;z-index:5;box-shadow:0 4px 16px rgba(0,0,0,.25)}#err:empty{display:none}#st{color:var(--muted)}
 [hidden]{display:none!important}
 #stage{margin:12px auto;position:relative}
 #scaler{width:794px;transform-origin:0 0}
@@ -69,6 +69,7 @@ button:disabled{opacity:.6;cursor:wait}
 .sac{display:flex;flex-wrap:wrap;gap:4px 28px}
 .p-foot{position:absolute;left:0;right:0;bottom:28px;text-align:center;font-weight:bold}
 .pad{height:40px}
+.bad{outline:2px solid var(--red);outline-offset:2px;border-color:var(--red)!important}
 </style>
 </head>
 <body>
@@ -80,6 +81,7 @@ button:disabled{opacity:.6;cursor:wait}
 <main>
 <section id="vForm">
 <form id="f" novalidate>
+  <p class="hint" style="margin-top:16px">Tous les champs sont obligatoires, y compris la photo, sauf le téléphone secondaire. Les renseignements de santé laissés vides apparaîtront comme « Aucune » sur la fiche.</p>
   <fieldset>
     <legend>Qui remplit la fiche ?</legend>
     <div class="types">
@@ -91,7 +93,7 @@ button:disabled{opacity:.6;cursor:wait}
   <fieldset>
     <legend>Identification</legend>
     <div class="full" style="margin-bottom:14px">
-      <div class="checks" role="group" aria-label="Clan">
+      <div class="checks" id="clanGrp" role="group" aria-label="Clan">
         <span style="font-weight:500">Clan :</span>
         <label class="chk"><input type="checkbox" id="clanK"> K (Kizito)</label>
         <label class="chk"><input type="checkbox" id="clanA"> A (Anuarite)</label>
@@ -100,6 +102,7 @@ button:disabled{opacity:.6;cursor:wait}
     </div>
     <div class="grid">
       <label class="f">Rôle<select id="role" disabled><option value="">Choisissez d’abord un clan</option></select></label>
+      <label class="f" id="voyageW" hidden>Voyage<select id="voyage"><option value="">Choisir un voyage</option><option>1er voyage</option><option>2ème voyage</option><option>3ème voyage</option><option>4ème voyage</option></select></label>
       <label class="f">Nom<input type="text" id="nom" required autocomplete="family-name"></label>
       <label class="f">Postnom<input type="text" id="postnom" required></label>
       <label class="f">Prénom<input type="text" id="prenom" required autocomplete="given-name"></label>
@@ -123,13 +126,14 @@ button:disabled{opacity:.6;cursor:wait}
       </div>
     </div>
     <p class="hint">« Prendre une photo » ouvre l’appareil photo ; « Choisir une photo » ouvre votre galerie ou vos fichiers.</p>
+    <p class="hint" id="photoMsg" role="status"></p>
   </fieldset>
 
   <fieldset>
     <legend>Coordonnées</legend>
     <div class="grid">
       <label class="f">Téléphone principal<input type="tel" id="tel1" inputmode="tel"></label>
-      <label class="f">Téléphone secondaire<input type="tel" id="tel2" inputmode="tel"></label>
+      <label class="f">Téléphone secondaire (facultatif)<input type="tel" id="tel2" inputmode="tel"></label>
       <label class="f">Commune<input type="text" id="commune"></label>
       <label class="f">Quartier<input type="text" id="quartier"></label>
       <label class="f">Avenue<input type="text" id="avenue"></label>
@@ -163,7 +167,7 @@ button:disabled{opacity:.6;cursor:wait}
   </fieldset>
 
   <p id="err" role="alert"></p>
-  <div class="actions"><button type="submit">Soumettre la fiche</button></div>
+  <div class="actions"><button type="button" id="bSubmit">Soumettre la fiche</button></div>
 </form>
 </section>
 
@@ -186,7 +190,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 document.querySelectorAll('[data-logo]').forEach(i=>i.src=LOGO);
 let photo='',stream=null;
-const IDS=['role','nom','postnom','prenom','nomBapteme','lieuNaissance','nationalite','dateNaissance','pere','mere','tel1','tel2','commune','quartier','avenue','numero','urgence','telUrgence','autresTxt','allergies','maladie','traitement','groupe','precautions'];
+const IDS=['role','nom','postnom','prenom','nomBapteme','lieuNaissance','nationalite','dateNaissance','pere','mere','tel1','tel2','commune','quartier','avenue','numero','urgence','telUrgence','autresTxt','allergies','maladie','traitement','groupe','precautions','voyage'];
 
 /* type de fiche */
 const type=()=>document.querySelector('input[name=type]:checked').value;
@@ -203,21 +207,35 @@ function syncRole(){
   const o0=document.createElement('option');o0.value='';o0.textContent=c?'Choisir un rôle':'Choisissez d’abord un clan';s.appendChild(o0);
   ((type()==='parent'?ROLES_P:ROLES)[c]||[]).forEach(r=>{const o=document.createElement('option');o.textContent=r;s.appendChild(o)});
   s.disabled=!c;
+  $('clanGrp').classList.remove('bad');
+  syncVoyage();
 }
+function syncVoyage(){const r=$('role').value,show=r==='Kizito'||r==='Anuarite';$('voyageW').hidden=!show;if(!show)$('voyage').value=''}
+$('role').addEventListener('change',syncVoyage);
+$('f').addEventListener('input',e=>e.target.classList.remove('bad'));
+$('f').addEventListener('change',e=>e.target.classList.remove('bad'));
 $('clanK').addEventListener('change',()=>{if($('clanK').checked)$('clanA').checked=false;syncRole()});
 $('clanA').addEventListener('change',()=>{if($('clanA').checked)$('clanK').checked=false;syncRole()});
 syncRole();
 $('sAutres').addEventListener('change',()=>{$('autresW').hidden=!$('sAutres').checked});
 
 /* photo */
-function setPhoto(url){photo=url;const pv=$('pv');pv.textContent='';if(url){const i=new Image();i.src=url;i.alt='Photo';pv.appendChild(i)}else pv.textContent='PHOTO';$('bDel').hidden=!url}
+function setPhoto(url){photo=url;$('pv').classList.remove('bad');const pv=$('pv');pv.textContent='';if(url){const i=new Image();i.src=url;i.alt='Photo';pv.appendChild(i)}else pv.textContent='PHOTO';$('bDel').hidden=!url}
 function squareFrom(src,w,h){const s=Math.min(w,h),c=document.createElement('canvas');c.width=c.height=420;c.getContext('2d').drawImage(src,(w-s)/2,(h-s)/2,s,s,0,0,420,420);return c.toDataURL('image/jpeg',.88)}
 $('bDel').addEventListener('click',()=>setPhoto(''));
 ['fileCam','fileGal'].forEach(id=>$(id).addEventListener('change',e=>{
-  const f=e.target.files[0];if(!f)return;
-  const u=URL.createObjectURL(f),i=new Image();
-  i.onload=()=>{setPhoto(squareFrom(i,i.naturalWidth,i.naturalHeight));URL.revokeObjectURL(u)};
-  i.src=u;e.target.value='';
+  const inp=e.target,f=inp.files[0];if(!f)return;
+  $('photoMsg').textContent='Chargement de la photo…';
+  const rd=new FileReader();
+  rd.onerror=()=>{$('photoMsg').textContent='La photo n’a pas pu être lue. Réessayez.'};
+  rd.onload=()=>{
+    const i=new Image();
+    i.onload=()=>{try{setPhoto(squareFrom(i,i.naturalWidth,i.naturalHeight));$('photoMsg').textContent=''}catch(x){$('photoMsg').textContent='La photo n’a pas pu être traitée. Essayez une autre photo.'}};
+    i.onerror=()=>{$('photoMsg').textContent='Ce format de photo n’est pas pris en charge. Essayez une photo JPEG ou PNG.'};
+    i.src=rd.result;
+  };
+  rd.readAsDataURL(f);
+  inp.value='';
 }));
 
 /* fiche */
@@ -235,7 +253,7 @@ function buildFiche(d){
 <div class="p-title">FICHE DE RENSEIGNEMENTS</div>
 <div class="p-sec">IDENTIFICATION</div>
 <div class="r">Clan : ${CB(d.clan==='K')} K &nbsp;&nbsp; ${CB(d.clan==='A')} A</div>
-${R('Rôle',d.role)}
+${R('Rôle',d.role)}${d.voyage?R('Voyage',d.voyage):''}
 <div class="idrow"><div class="idl">${R('Nom',d.nom)}${R('Postnom',d.postnom)}${R('Prénom',d.prenom)}${R('Nom de baptême',d.nomBapteme)}${R('Lieu de naissance',d.lieuNaissance)}${R('Nationalité',d.nationalite)}${R('Date de naissance',fmtDate(d.dateNaissance))}${parents}</div>
 <div class="pbox">${photo?`<img src="${photo}" alt="Photo">`:'PHOTO'}</div></div>
 <div class="p-sec">COORDONNÉES</div>
@@ -247,7 +265,7 @@ ${R('Personne à contacter en cas d’urgence',d.urgence)}${R('Téléphone du co
 <div class="sac"><span>${CB(d.sB)} Baptême</span><span>${CB(d.sC)} Première communion</span><span>${CB(d.sF)} Confirmation</span></div>
 <div class="r">${CB(d.sA)} Autres : <b>${d.sA?esc(d.autresTxt):''}</b></div>
 <div class="p-sec">RENSEIGNEMENTS DE SANTÉ</div>
-${R('Allergies (médicaments, aliments, autres)',d.allergies,'s')}${R('Maladie / condition particulière',d.maladie,'s')}${R('Traitement ou médicament habituel',d.traitement,'s')}${R('Groupe sanguin (si connu)',d.groupe,'s')}${R('Précautions ou consignes importantes',d.precautions,'s')}
+${R('Allergies (médicaments, aliments, autres)',d.allergies||'Aucune','s')}${R('Maladie / condition particulière',d.maladie||'Aucune','s')}${R('Traitement ou médicament habituel',d.traitement||'Aucun','s')}${R('Groupe sanguin (si connu)',d.groupe||'Inconnu','s')}${R('Précautions ou consignes importantes',d.precautions||'Aucune','s')}
 <div class="pad"></div><div class="p-foot">Année initiatique 2026-2027</div>`;
 }
 function fit(){
@@ -258,18 +276,24 @@ function fit(){
 window.addEventListener('resize',()=>{if(!$('vFiche').hidden)fit()});
 function show(v){$('vForm').hidden=v!=='form';$('vFiche').hidden=v!=='fiche';window.scrollTo(0,0)}
 
+$('bSubmit').addEventListener('click',()=>$('f').dispatchEvent(new Event('submit',{cancelable:true})));
 $('f').addEventListener('submit',e=>{
   e.preventDefault();
-  const d=collect(),miss=[];
-  if(!d.clan)miss.push('le clan (K ou A)');
-  if(!d.nom)miss.push('le nom');if(!d.postnom)miss.push('le postnom');if(!d.prenom)miss.push('le prénom');
-  $('err').textContent=miss.length?'Il manque : '+miss.join(', ')+'.':'';
-  if(miss.length){$('err').scrollIntoView({block:'center'});return}
+  const d=collect(),miss=[];let first=null;
+  const REQ=[['role','le rôle'],['voyage','le voyage'],['nom','le nom'],['postnom','le postnom'],['prenom','le prénom'],['nomBapteme','le nom de baptême'],['lieuNaissance','le lieu de naissance'],['nationalite','la nationalité'],['dateNaissance','la date de naissance'],['pere','le nom du père/tuteur'],['mere','le nom de la mère/tutrice'],['tel1','le téléphone principal'],['commune','la commune'],['quartier','le quartier'],['avenue','l’avenue'],['numero','le numéro'],['urgence','la personne à contacter en cas d’urgence'],['telUrgence','le téléphone du contact']];
+  document.querySelectorAll('.bad').forEach(x=>x.classList.remove('bad'));
+  const bad=(el,l)=>{miss.push(l);el.classList.add('bad');if(!first)first=el};
+  if(!d.clan)bad($('clanGrp'),'le clan (K ou A)');
+  for(const [id,l] of REQ){const el=$(id);if(el.closest('[hidden]'))continue;if(!d[id])bad(el,l)}
+  if(d.sA&&!d.autresTxt)bad($('autresTxt'),'la précision de « Autres »');
+  if(!photo)bad($('pv'),'la photo');
+  $('err').textContent=miss.length?'À compléter : '+miss.join(', ')+'.':'';
+  if(miss.length){first.scrollIntoView({block:'center'});if(first.tagName!=='DIV')first.focus({preventScroll:true});return}
   $('fiche').innerHTML=buildFiche(d);$('st').textContent='';
   show('fiche');fit();
 });
 $('bEdit').addEventListener('click',()=>show('form'));
-$('bNew').addEventListener('click',()=>{$('f').reset();setPhoto('');syncType();syncRole();$('autresW').hidden=true;$('err').textContent='';show('form')});
+$('bNew').addEventListener('click',()=>{$('f').reset();setPhoto('');syncType();syncRole();$('autresW').hidden=true;$('err').textContent='';document.querySelectorAll('.bad').forEach(x=>x.classList.remove('bad'));show('form')});
 
 /* PDF */
 $('bPdf').addEventListener('click',async()=>{
